@@ -29,7 +29,9 @@ if (
   return "mountain";
 }
 
-const riverX = 44 + Math.sin(y * 0.12) * 8 + Math.sin(y * 0.045) * 6;
+const riverX =
+  44 + Math.sin(y * 0.12) * 8 + Math.sin(y * 0.045) * 6;
+
 if (Math.abs(x - riverX) < 1.4) return "river";
 
 return random() > 0.27 ? "forest" : "field";
@@ -150,7 +152,10 @@ if (sx < 0 || sy < 0 || sx >= columns || sy >= rows) {
   return null;
 }
 
-return { x: sx * scale, y: sy * scale };
+return {
+  x: sx * scale,
+  y: sy * scale,
+};
 
 }
 for (const tree of world.trees) {
@@ -193,10 +198,25 @@ const playerPos = screenPosition(player.x, player.y);
 if (playerPos) {
 const unit = scale / 24;
 ctx.fillStyle = "#18211f";
-ctx.fillRect(playerPos.x + 7 * unit, playerPos.y + 11 * unit, 11 * unit, 11 * unit);
+ctx.fillRect(
+playerPos.x + 7 * unit,
+playerPos.y + 11 * unit,
+11 * unit,
+11 * unit
+);
 ctx.fillStyle = "#d2ae83";
-ctx.fillRect(playerPos.x + 8 * unit, playerPos.y + 4 * unit, 9 * unit, 8 * unit);
+ctx.fillRect(
+playerPos.x + 8 * unit,
+playerPos.y + 4 * unit,
+9 * unit,
+8 * unit
+);
 ctx.fillStyle = "#ddd3b1";
-ctx.fillRect(playerPos.x + 9 * unit, playerPos.y + 2 * unit, 7 * unit, 3 * unit);
+ctx.fillRect(
+playerPos.x + 9 * unit,
+playerPos.y + 2 * unit,
+7 * unit,
+3 * unit
+);
 }
 }
