@@ -3,180 +3,290 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Остров — выживание</title>
+  <title>Дикие земли — выживание</title>
   <style>
     * { box-sizing: border-box; }
 body {
   margin: 0;
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  background: #17252a;
-  color: #e8e4d8;
-  font: 16px system-ui, sans-serif;
+  background: #17211d;
+  color: #e8e2cf;
+  font: 15px system-ui, sans-serif;
 }
 
 main {
-  width: min(94vw, 760px);
-  padding: 24px;
+  width: min(96vw, 1100px);
+  margin: 24px auto;
+  padding: 0 12px;
   text-align: center;
 }
 
-h1 { margin: 0 0 6px; font-size: 28px; }
-p { margin: 8px 0 18px; color: #b6c3bd; }
+h1 { margin: 0 0 4px; font-size: 26px; }
+.hint { margin: 0 0 14px; color: #bdc5b4; }
+
+.frame {
+  position: relative;
+  overflow: hidden;
+  border: 4px solid #39483a;
+  background: #397c88;
+  box-shadow: 0 12px 40px #0006;
+}
 
 canvas {
   display: block;
   width: 100%;
   height: auto;
-  border: 4px solid #293d3b;
-  background: #34768a;
   image-rendering: pixelated;
 }
 
-#status {
-  min-height: 24px;
-  margin-top: 12px;
-  color: #e7c879;
+#hud {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  color: #e8dfbd;
+  background: #202a25;
+  text-align: left;
 }
 
-.help {
-  margin-top: 10px;
-  font-size: 14px;
-  color: #b6c3bd;
+#message { color: #d7bd76; }
+
+@media (max-width: 600px) {
+  main { margin: 10px auto; }
+  #hud { font-size: 12px; }
 }
 
   </style>
 </head>
 <body>
   <main>
-    <h1>Остров</h1>
-    <p>Собирай ресурсы и обустрой лагерь</p>
-    <canvas id="game" width="640" height="400" aria-label="Игровое поле"></canvas>
-    <p id="status"></p>
-    <p class="help">WASD / стрелки — движение · E — собрать · B — поставить костёр</p>
+    <h1>Дикие земли</h1>
+    <p class="hint">Исследуй остров и найди место для лагеря</p>
+    <div class="frame">
+      <canvas id="world" width="960" height="600"></canvas>
+    </div>
+    <div id="hud">
+      <span>WASD / стрелки — движение</span>
+      <span id="message">Ты проснулся на незнакомом острове.</span>
+    </div>
   </main>
   <script>
-    const canvas = document.querySelector("#game");
+    const canvas = document.querySelector("#world");
     const ctx = canvas.getContext("2d");
-    const status = document.querySelector("#status");
+    const message = document.querySelector("#message");
 
-    const tile = 32;
-    const cols = canvas.width / tile;
-    const rows = canvas.height / tile;
-    const centerX = cols / 2;
-    const centerY = rows / 2;
+    const tile = 24;
+    const mapWidth = 100;
+    const mapHeight = 70;
+    const viewCols = canvas.width / tile;
+    const viewRows = canvas.height / tile;
 
-    const player = { x: 10, y: 6 };
-    const inventory = { wood: 0, stone: 0 };
-
-    const resources = [
-      { x: 7, y: 5, type: "wood", icon: "♣", color: "#315d3b" },
-      { x: 13, y: 6, type: "wood", icon: "♣", color: "#315d3b" },
-      { x: 8, y: 8, type: "stone", icon: "◆", color: "#aaa99c" },
-      { x: 12, y: 9, type: "stone", icon: "◆", color: "#aaa99c" },
-    ];
-
-    const campfires = [];
-    let message = "";
-
-    function onIsland(x, y) {
-      const dx = (x - centerX) ** 2 / 42;
-      const dy = (y - centerY) ** 2 / 20;
-      return dx + dy < 0.88;
+    let seed = 84721;
+    function random() {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
     }
 
-    function updateStatus() {
-      status.textContent =
-        `${message ? message + " · " : ""}Дерево: ${inventory.wood} · Камень: ${inventory.stone}`;
+    const map = Array.from({ length: mapHeight }, (_, y) =>
+      Array.from({ length: mapWidth }, (_, x) => terrainAt(x, y))
+    );
+
+    function terrainAt(x, y) {
+      const nx = x / mapWidth;
+      const ny = y / mapHeight;
+
+      // Вода вокруг большого острова
+      const island =
+        ((x - 49) ** 2) / 2450 +
+        ((y - 35) ** 2) / 1050;
+
+      if (island > 1) return "water";
+
+      // Снежная область на севере
+      if (ny < 0.19 && island < 0.92) return "snow";
+
+      // Пустыня на востоке
+      if (nx > 0.76 && ny > 0.2 && ny < 0.78) return "desert";
+
+      // Болото на юго-западе
+      if (nx < 0.31 && ny > 0.58) return "swamp";
+
+      // Горы в центре и на юге
+      const mountain =
+        Math.sin(x * 0.24) + Math.cos(y * 0.31) +
+        Math.sin((x + y) * 0.17);
+      if ((ny > 0.35 && ny < 0.63 && mountain > 1.65) ||
+          (ny > 0.78 && nx > 0.35 && nx < 0.7 && mountain > 1.2)) {
+        return "mountain";
+      }
+
+      // Извилистая река с севера на юг
+      const riverX = 44 + Math.sin(y * 0.12) * 8 + Math.sin(y * 0.045) * 6;
+      if (Math.abs(x - riverX) < 1.4) return "river";
+
+      // Лес и открытые поля
+      if (random() > 0.27) return "forest";
+      return "field";
     }
 
-    function draw() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const colors = {
+      water: ["#347888", "#397f8a", "#316f7c"],
+      river: ["#438c96", "#4b98a0", "#3b7d8b"],
+      forest: ["#42633b", "#496e3f", "#3d5c38", "#517746"],
+      field: ["#718447", "#7b8d4b", "#687b42"],
+      mountain: ["#77786b", "#858477", "#6e7068"],
+      snow: ["#c5c6b6", "#d4d2c2", "#b8c5c2"],
+      desert: ["#b89a5e", "#c5a867", "#ad8d52"],
+      swamp: ["#59664a", "#626d4c", "#515f46"],
+    };
 
-      // Вода и земля
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const land = onIsland(x, y);
-          ctx.fillStyle = land
-            ? ((x + y) % 2 ? "#648b4e" : "#567d45")
-            : ((x + y) % 2 ? "#387c91" : "#34768a");
-          ctx.fillRect(x * tile, y * tile, tile, tile);
+    const trees = [];
+    const rocks = [];
+    const landmarks = [];
 
-          const edge = onIsland(x, y) && !onIsland(x + 0.45, y + 0.45);
-          if (edge) {
-            ctx.fillStyle = "#c2a66b";
-            ctx.fillRect(x * tile, y * tile, tile, tile);
+    for (let y = 2; y < mapHeight - 2; y++) {
+      for (let x = 2; x < mapWidth - 2; x++) {
+        const terrain = map[y][x];
+        if (terrain === "forest" && random() < 0.20) trees.push({ x, y });
+        if (terrain === "mountain" && random() < 0.10) rocks.push({ x, y });
+      }
+    }
+
+    landmarks.push({ x: 69, y: 33, icon: "⌂", name: "Старые руины" });
+    landmarks.push({ x: 31, y: 54, icon: "⌂", name: "Заброшенный лагерь" });
+    landmarks.push({ x: 81, y: 48, icon: "●", name: "Оазис" });
+    landmarks.push({ x: 50, y: 10, icon: "▲", name: "Ледяная пещера" });
+
+    const player = { x: 48, y: 37 };
+
+    function drawWorld() {
+      const startX = Math.max(0, Math.min(mapWidth - viewCols, player.x - viewCols / 2));
+      const startY = Math.max(0, Math.min(mapHeight - viewRows, player.y - viewRows / 2));
+
+      for (let sy = 0; sy < viewRows; sy++) {
+        for (let sx = 0; sx < viewCols; sx++) {
+          const mx = Math.floor(startX + sx);
+          const my = Math.floor(startY + sy);
+          const terrain = map[my]?.[mx] || "water";
+          const palette = colors[terrain];
+          const shade = (mx * 17 + my * 31) % palette.length;
+
+          ctx.fillStyle = palette[shade];
+          ctx.fillRect(sx * tile, sy * tile, tile, tile);
+
+          // Тонкая сетка тайлов
+          ctx.strokeStyle = "#18241d18";
+          ctx.strokeRect(sx * tile, sy * tile, tile, tile);
+
+          // Мелкие текстуры земли
+          if (terrain === "field" && (mx * 7 + my * 11) % 9 === 0) {
+            ctx.fillStyle = "#9a9a5a";
+            ctx.fillRect(sx * tile + 8, sy * tile + 7, 3, 3);
+          }
+
+          if (terrain === "snow" && (mx + my) % 8 === 0) {
+            ctx.fillStyle = "#e6e2d2";
+            ctx.fillRect(sx * tile + 5, sy * tile + 6, 4, 4);
+          }
+
+          if (terrain === "desert" && (mx + my) % 11 === 0) {
+            ctx.fillStyle = "#d4b977";
+            ctx.fillRect(sx * tile + 4, sy * tile + 17, 7, 2);
           }
         }
       }
 
-      // Костры
-      for (const fire of campfires) {
-        ctx.fillStyle = "#593d2e";
-        ctx.fillRect(fire.x * tile + 7, fire.y * tile + 19, 18, 5);
-        ctx.fillStyle = "#ed8b36";
-        ctx.fillRect(fire.x * tile + 12, fire.y * tile + 8, 9, 14);
-        ctx.fillStyle = "#ffd166";
-        ctx.fillRect(fire.x * tile + 14, fire.y * tile + 12, 5, 8);
-      }
+      drawDecorations(trees, startX, startY, "tree");
+      drawDecorations(rocks, startX, startY, "rock");
+      drawLandmarks(startX, startY);
+      drawPlayer(startX, startY);
+    }
 
-      // Ресурсы
-      for (const item of resources) {
-        ctx.fillStyle = item.color;
-        ctx.font = "24px monospace";
+    function drawDecorations(items, startX, startY, kind) {
+      for (const item of items) {
+        const sx = Math.floor(item.x - startX);
+        const sy = Math.floor(item.y - startY);
+        if (sx < 0 || sy < 0 || sx >= viewCols || sy >= viewRows) continue;
+
+        if (kind === "tree") {
+          ctx.fillStyle = "#304b32";
+          ctx.fillRect(sx * tile + 10, sy * tile + 12, 5, 10);
+          ctx.fillStyle = "#263f2d";
+          ctx.fillRect(sx * tile + 5, sy * tile + 5, 15, 13);
+          ctx.fillStyle = "#557748";
+          ctx.fillRect(sx * tile + 8, sy * tile + 2, 10, 9);
+        } else {
+          ctx.fillStyle = "#a9aa99";
+          ctx.fillRect(sx * tile + 5, sy * tile + 10, 14, 10);
+          ctx.fillStyle = "#c1c0ae";
+          ctx.fillRect(sx * tile + 9, sy * tile + 6, 8, 8);
+        }
+      }
+    }
+
+    function drawLandmarks(startX, startY) {
+      for (const place of landmarks) {
+        const sx = Math.floor(place.x - startX);
+        const sy = Math.floor(place.y - startY);
+        if (sx < 0 || sy < 0 || sx >= viewCols || sy >= viewRows) continue;
+
+        ctx.fillStyle = "#332f28";
+        ctx.fillRect(sx * tile + 3, sy * tile + 5, 18, 15);
+        ctx.fillStyle = "#bd9b61";
+        ctx.fillRect(sx * tile + 7, sy * tile + 9, 10, 11);
+        ctx.fillStyle = "#e2d3a6";
+        ctx.font = "16px monospace";
         ctx.textAlign = "center";
-        ctx.fillText(item.icon, item.x * tile + tile / 2, item.y * tile + 25);
+        ctx.fillText(place.icon, sx * tile + 12, sy * tile + 17);
       }
-
-      // Персонаж
-      ctx.fillStyle = "#263238";
-      ctx.fillRect(player.x * tile + 8, player.y * tile + 10, 16, 20);
-      ctx.fillStyle = "#d8b28a";
-      ctx.fillRect(player.x * tile + 9, player.y * tile + 3, 14, 12);
-
-      updateStatus();
     }
 
-    function collectResource() {
-      const index = resources.findIndex(item =>
-        Math.abs(item.x - player.x) + Math.abs(item.y - player.y) <= 1
-      );
+    function drawPlayer(startX, startY) {
+      const sx = Math.floor(player.x - startX);
+      const sy = Math.floor(player.y - startY);
+      const px = sx * tile;
+      const py = sy * tile;
 
-      if (index === -1) {
-        message = "Рядом нет ресурса";
-        draw();
-        return;
-      }
-
-      const [item] = resources.splice(index, 1);
-      inventory[item.type]++;
-      message = item.type === "wood" ? "Собрано дерево" : "Собран камень";
-      draw();
+      ctx.fillStyle = "#18211f";
+      ctx.fillRect(px + 7, py + 11, 11, 11);
+      ctx.fillStyle = "#d2ae83";
+      ctx.fillRect(px + 8, py + 4, 9, 8);
+      ctx.fillStyle = "#ddd3b1";
+      ctx.fillRect(px + 9, py + 2, 7, 3);
     }
 
-    function buildCampfire() {
-      const occupied = resources.some(item =>
-        item.x === player.x && item.y === player.y
-      ) || campfires.some(fire =>
-        fire.x === player.x && fire.y === player.y
-      );
+    function move(dx, dy) {
+      const nx = player.x + dx;
+      const ny = player.y + dy;
+      const terrain = map[ny]?.[nx];
 
-      if (occupied) {
-        message = "Это место занято";
-      } else if (inventory.wood < 2 || inventory.stone < 1) {
-        message = "Для костра нужно 2 дерева и 1 камень";
-      } else {
-        inventory.wood -= 2;
-        inventory.stone -= 1;
-        campfires.push({ x: player.x, y: player.y });
-        message = "Костёр построен";
+      if (terrain && terrain !== "water" && terrain !== "river") {
+        player.x = nx;
+        player.y = ny;
+
+        const nearest = landmarks.find(place =>
+          Math.abs(place.x - nx) + Math.abs(place.y - ny) < 4
+        );
+
+        message.textContent = nearest
+          ? `Рядом: ${nearest.name}`
+          : `Местность: ${terrainName(terrain)}`;
+
+        drawWorld();
       }
-
-      draw();
     }
 
-    function handleKey(event) {
+    function terrainName(type) {
+      return {
+        forest: "лес",
+        field: "луг",
+        mountain: "горы",
+        snow: "снег",
+        desert: "пустыня",
+        swamp: "болото",
+      }[type] || "остров";
+    }
+
+    window.addEventListener("keydown", event => {
       const key = event.key.toLowerCase();
       const moves = {
         arrowup: [0, -1], w: [0, -1],
@@ -187,25 +297,11 @@ canvas {
 
       if (moves[key]) {
         event.preventDefault();
-        const [dx, dy] = moves[key];
-        const nextX = player.x + dx;
-        const nextY = player.y + dy;
-
-        if (onIsland(nextX, nextY)) {
-          player.x = nextX;
-          player.y = nextY;
-          message = "";
-          draw();
-        }
-      } else if (key === "e") {
-        collectResource();
-      } else if (key === "b") {
-        buildCampfire();
+        move(...moves[key]);
       }
-    }
+    });
 
-    window.addEventListener("keydown", handleKey);
-    draw();
+    drawWorld();
   </script>
 </body>
 </html>
