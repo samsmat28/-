@@ -4,71 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Дикие земли — выживание</title>
-  <style>
-    * { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: #17211d;
-  color: #e8e2cf;
-  font: 15px system-ui, sans-serif;
-}
-
-main {
-  width: min(96vw, 1100px);
-  margin: 24px auto;
-  padding: 0 12px;
-  text-align: center;
-}
-
-h1 { margin: 0 0 4px; font-size: 26px; }
-.hint { margin: 0 0 14px; color: #bdc5b4; }
-
-.frame {
-  position: relative;
-  overflow: hidden;
-  border: 4px solid #39483a;
-  background: #397c88;
-  box-shadow: 0 12px 40px #0006;
-}
-
-canvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  image-rendering: pixelated;
-}
-
-#hud {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  color: #e8dfbd;
-  background: #202a25;
-  text-align: left;
-}
-
-#message { color: #d7bd76; }
-
-button {
-  border: 1px solid #78836b;
-  border-radius: 6px;
-  background: #354638;
-  color: #f0ead8;
-  padding: 8px 14px;
-  font: inherit;
-  cursor: pointer;
-}
-
-button:hover { background: #465b46; }
-
-@media (max-width: 600px) {
-  main { margin: 10px auto; }
-  #hud { font-size: 12px; flex-wrap: wrap; }
-}
-
-  </style>
+  <script type="module" src="src/main.js"></script>
 </head>
 <body>
   <main>
