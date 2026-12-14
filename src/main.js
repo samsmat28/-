@@ -36,7 +36,9 @@ render();
 }
 mapButton.addEventListener("click", () => {
 fullMap = !fullMap;
-mapButton.textContent = fullMap ? "Вернуться к игроку" : "Показать карту";
+mapButton.textContent = fullMap
+? "Вернуться к игроку"
+: "Показать карту";
 message.textContent = fullMap
 ? "Полная карта острова"
 : "Ты вернулся к исследованию";
