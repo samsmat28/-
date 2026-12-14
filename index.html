@@ -40,27 +40,36 @@ canvas {
   color: #e7c879;
 }
 
+.help {
+  margin-top: 10px;
+  font-size: 14px;
+  color: #b6c3bd;
+}
+
   </style>
 </head>
 <body>
   <main>
     <h1>Остров</h1>
-    <p>WASD или стрелки — движение · E — собрать ресурс</p>
-    <canvas id="game" width="640" height="400"></canvas>
-    <p id="status">Дерево: 0 · Камень: 0</p>
+    <p>Собирай ресурсы и обустрой лагерь</p>
+    <canvas id="game" width="640" height="400" aria-label="Игровое поле"></canvas>
+    <p id="status"></p>
+    <p class="help">WASD / стрелки — движение · E — собрать · B — поставить костёр</p>
   </main>
   <script>
     const canvas = document.querySelector("#game");
     const ctx = canvas.getContext("2d");
     const status = document.querySelector("#status");
-    const size = 32;
-    const cols = canvas.width / size;
-    const rows = canvas.height / size;
+
+    const tile = 32;
+    const cols = canvas.width / tile;
+    const rows = canvas.height / tile;
     const centerX = cols / 2;
     const centerY = rows / 2;
 
     const player = { x: 10, y: 6 };
     const inventory = { wood: 0, stone: 0 };
+
     const resources = [
       { x: 7, y: 5, type: "wood", icon: "♣", color: "#315d3b" },
       { x: 13, y: 6, type: "wood", icon: "♣", color: "#315d3b" },
@@ -68,44 +77,103 @@ canvas {
       { x: 12, y: 9, type: "stone", icon: "◆", color: "#aaa99c" },
     ];
 
+    const campfires = [];
+    let message = "";
+
     function onIsland(x, y) {
       const dx = (x - centerX) ** 2 / 42;
       const dy = (y - centerY) ** 2 / 20;
       return dx + dy < 0.88;
     }
 
+    function updateStatus() {
+      status.textContent =
+        `${message ? message + " · " : ""}Дерево: ${inventory.wood} · Камень: ${inventory.stone}`;
+    }
+
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+      // Вода и земля
       for (let y = 0; y < rows; y++) {
         for (let x = 0; x < cols; x++) {
           const land = onIsland(x, y);
           ctx.fillStyle = land
             ? ((x + y) % 2 ? "#648b4e" : "#567d45")
             : ((x + y) % 2 ? "#387c91" : "#34768a");
-          ctx.fillRect(x * size, y * size, size, size);
+          ctx.fillRect(x * tile, y * tile, tile, tile);
 
-          if (land && !onIsland(x + 0.4, y + 0.4)) {
+          const edge = onIsland(x, y) && !onIsland(x + 0.45, y + 0.45);
+          if (edge) {
             ctx.fillStyle = "#c2a66b";
-            ctx.fillRect(x * size, y * size, size, size);
+            ctx.fillRect(x * tile, y * tile, tile, tile);
           }
         }
       }
 
+      // Костры
+      for (const fire of campfires) {
+        ctx.fillStyle = "#593d2e";
+        ctx.fillRect(fire.x * tile + 7, fire.y * tile + 19, 18, 5);
+        ctx.fillStyle = "#ed8b36";
+        ctx.fillRect(fire.x * tile + 12, fire.y * tile + 8, 9, 14);
+        ctx.fillStyle = "#ffd166";
+        ctx.fillRect(fire.x * tile + 14, fire.y * tile + 12, 5, 8);
+      }
+
+      // Ресурсы
       for (const item of resources) {
         ctx.fillStyle = item.color;
         ctx.font = "24px monospace";
         ctx.textAlign = "center";
-        ctx.fillText(item.icon, item.x * size + size / 2, item.y * size + 25);
+        ctx.fillText(item.icon, item.x * tile + tile / 2, item.y * tile + 25);
       }
 
+      // Персонаж
       ctx.fillStyle = "#263238";
-      ctx.fillRect(player.x * size + 8, player.y * size + 10, 16, 20);
+      ctx.fillRect(player.x * tile + 8, player.y * tile + 10, 16, 20);
       ctx.fillStyle = "#d8b28a";
-      ctx.fillRect(player.x * size + 9, player.y * size + 3, 14, 12);
+      ctx.fillRect(player.x * tile + 9, player.y * tile + 3, 14, 12);
 
-      status.textContent =
-        `Дерево: ${inventory.wood} · Камень: ${inventory.stone}`;
+      updateStatus();
+    }
+
+    function collectResource() {
+      const index = resources.findIndex(item =>
+        Math.abs(item.x - player.x) + Math.abs(item.y - player.y) <= 1
+      );
+
+      if (index === -1) {
+        message = "Рядом нет ресурса";
+        draw();
+        return;
+      }
+
+      const [item] = resources.splice(index, 1);
+      inventory[item.type]++;
+      message = item.type === "wood" ? "Собрано дерево" : "Собран камень";
+      draw();
+    }
+
+    function buildCampfire() {
+      const occupied = resources.some(item =>
+        item.x === player.x && item.y === player.y
+      ) || campfires.some(fire =>
+        fire.x === player.x && fire.y === player.y
+      );
+
+      if (occupied) {
+        message = "Это место занято";
+      } else if (inventory.wood < 2 || inventory.stone < 1) {
+        message = "Для костра нужно 2 дерева и 1 камень";
+      } else {
+        inventory.wood -= 2;
+        inventory.stone -= 1;
+        campfires.push({ x: player.x, y: player.y });
+        message = "Костёр построен";
+      }
+
+      draw();
     }
 
     function handleKey(event) {
@@ -120,25 +188,19 @@ canvas {
       if (moves[key]) {
         event.preventDefault();
         const [dx, dy] = moves[key];
-        const nx = player.x + dx;
-        const ny = player.y + dy;
-        if (onIsland(nx, ny)) {
-          player.x = nx;
-          player.y = ny;
+        const nextX = player.x + dx;
+        const nextY = player.y + dy;
+
+        if (onIsland(nextX, nextY)) {
+          player.x = nextX;
+          player.y = nextY;
+          message = "";
           draw();
         }
       } else if (key === "e") {
-        const index = resources.findIndex(
-          item => Math.abs(item.x - player.x) + Math.abs(item.y - player.y) <= 1
-        );
-        if (index >= 0) {
-          const [item] = resources.splice(index, 1);
-          inventory[item.type]++;
-          draw();
-        } else {
-          status.textContent =
-            `Рядом нет ресурса · Дерево: ${inventory.wood} · Камень: ${inventory.stone}`;
-        }
+        collectResource();
+      } else if (key === "b") {
+        buildCampfire();
       }
     }
 
