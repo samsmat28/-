@@ -50,8 +50,12 @@ const trees = [];
 const rocks = [];
 for (let y = 2; y < height - 2; y++) {
 for (let x = 2; x < width - 2; x++) {
-if (tiles[y][x] === "forest" && random() < 0.20) trees.push({ x, y });
-if (tiles[y][x] === "mountain" && random() < 0.10) rocks.push({ x, y });
+if (tiles[y][x] === "forest" && random() < 0.20) {
+trees.push({ x, y });
+}
+if (tiles[y][x] === "mountain" && random() < 0.10) {
+rocks.push({ x, y });
+}
 }
 }
 const landmarks = [
@@ -102,14 +106,22 @@ const py = sy * scale;
 
   if (terrain === "field" && (mx * 7 + my * 11) % 9 === 0) {
     ctx.fillStyle = "#9a9a5a";
-    ctx.fillRect(px + scale * 0.35, py + scale * 0.35,
-      Math.max(1, scale * 0.12), Math.max(1, scale * 0.12));
+    ctx.fillRect(
+      px + scale * 0.35,
+      py + scale * 0.35,
+      Math.max(1, scale * 0.12),
+      Math.max(1, scale * 0.12)
+    );
   }
 
   if (terrain === "snow" && (mx + my) % 8 === 0) {
     ctx.fillStyle = "#e6e2d2";
-    ctx.fillRect(px + scale * 0.3, py + scale * 0.3,
-      Math.max(1, scale * 0.15), Math.max(1, scale * 0.15));
+    ctx.fillRect(
+      px + scale * 0.3,
+      py + scale * 0.3,
+      Math.max(1, scale * 0.15),
+      Math.max(1, scale * 0.15)
+    );
   }
 }
 
@@ -120,9 +132,9 @@ const sy = Math.floor(y - startY);
 if (sx < 0 || sy < 0 || sx >= columns || sy >= rows) return null;
 return { x: sx * scale, y: sy * scale };
 }
-function drawTree(tree) {
+for (const tree of world.trees) {
 const pos = screenPosition(tree.x, tree.y);
-if (!pos) return;
+if (!pos) continue;
 const unit = scale / 24;
 ctx.fillStyle = "#304b32";
 ctx.fillRect(pos.x + 10 * unit, pos.y + 12 * unit, 5 * unit, 10 * unit);
@@ -130,42 +142,41 @@ ctx.fillStyle = "#263f2d";
 ctx.fillRect(pos.x + 5 * unit, pos.y + 5 * unit, 15 * unit, 13 * unit);
 ctx.fillStyle = "#557748";
 ctx.fillRect(pos.x + 8 * unit, pos.y + 2 * unit, 10 * unit, 9 * unit);
+
 }
-function drawRock(rock) {
+for (const rock of world.rocks) {
 const pos = screenPosition(rock.x, rock.y);
-if (!pos) return;
+if (!pos) continue;
 const unit = scale / 24;
 ctx.fillStyle = "#a9aa99";
 ctx.fillRect(pos.x + 5 * unit, pos.y + 10 * unit, 14 * unit, 10 * unit);
 ctx.fillStyle = "#c1c0ae";
 ctx.fillRect(pos.x + 9 * unit, pos.y + 6 * unit, 8 * unit, 8 * unit);
+
 }
-function drawLandmark(place) {
+for (const place of world.landmarks) {
 const pos = screenPosition(place.x, place.y);
-if (!pos) return;
+if (!pos) continue;
 const unit = scale / 24;
 ctx.fillStyle = "#332f28";
 ctx.fillRect(pos.x + 3 * unit, pos.y + 5 * unit, 18 * unit, 15 * unit);
 ctx.fillStyle = "#bd9b61";
 ctx.fillRect(pos.x + 7 * unit, pos.y + 9 * unit, 10 * unit, 11 * unit);
 ctx.fillStyle = "#e2d3a6";
-ctx.font = ${Math.max(7, 16 * unit)}px monospace;
+ctx.font = `${Math.max(7, 16 * unit)}px monospace`;
 ctx.textAlign = "center";
 ctx.fillText(place.icon, pos.x + scale / 2, pos.y + 17 * unit);
+
 }
-function drawPlayer() {
-const pos = screenPosition(player.x, player.y);
-if (!pos) return;
+const playerPos = screenPosition(player.x, player.y);
+if (playerPos) {
 const unit = scale / 24;
 ctx.fillStyle = "#18211f";
-ctx.fillRect(pos.x + 7 * unit, pos.y + 11 * unit, 11 * unit, 11 * unit);
+ctx.fillRect(playerPos.x + 7 * unit, playerPos.y + 11 * unit, 11 * unit, 11 * unit);
 ctx.fillStyle = "#d2ae83";
-ctx.fillRect(pos.x + 8 * unit, pos.y + 4 * unit, 9 * unit, 8 * unit);
+ctx.fillRect(playerPos.x + 8 * unit, playerPos.y + 4 * unit, 9 * unit, 8 * unit);
 ctx.fillStyle = "#ddd3b1";
-ctx.fillRect(pos.x + 9 * unit, pos.y + 2 * unit, 7 * unit, 3 * unit);
+ctx.fillRect(playerPos.x + 9 * unit, playerPos.y + 2 * unit, 7 * unit, 3 * unit);
+
 }
-world.trees.forEach(drawTree);
-world.rocks.forEach(drawRock);
-world.landmarks.forEach(drawLandmark);
-drawPlayer();
 }
