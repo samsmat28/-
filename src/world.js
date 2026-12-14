@@ -37,7 +37,7 @@ if (ny > 0.35 && ny < 0.63 && mountain > 1.65) {
   return "mountain";
 }
 
-if (ny > 0.78 && nx > 0.35 && nx < 0.7 && mountain > 1.2) {
+if (ny > 0.78 && nx > 0.35 && nx < 0.7 && mountain > 1.2) {,
   return "mountain";
 }
 
