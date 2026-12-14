@@ -5,9 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Дикие земли — выживание</title>
   <style>
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 body {
   margin: 0;
+  min-height: 100vh;
   background: #17211d;
   color: #e8e2cf;
   font: 15px system-ui, sans-serif;
@@ -20,11 +23,17 @@ main {
   text-align: center;
 }
 
-h1 { margin: 0 0 4px; font-size: 26px; }
-.hint { margin: 0 0 14px; color: #bdc5b4; }
+h1 {
+  margin: 0 0 4px;
+  font-size: 26px;
+}
+
+.hint {
+  margin: 0 0 14px;
+  color: #bdc5b4;
+}
 
 .frame {
-  position: relative;
   overflow: hidden;
   border: 4px solid #39483a;
   background: #397c88;
@@ -49,7 +58,9 @@ canvas {
   text-align: left;
 }
 
-#message { color: #d7bd76; }
+#message {
+  color: #d7bd76;
+}
 
 button {
   border: 1px solid #78836b;
@@ -61,11 +72,19 @@ button {
   cursor: pointer;
 }
 
-button:hover { background: #465b46; }
+button:hover {
+  background: #465b46;
+}
 
 @media (max-width: 600px) {
-  main { margin: 10px auto; }
-  #hud { font-size: 12px; flex-wrap: wrap; }
+  main {
+    margin: 10px auto;
+  }
+
+  #hud {
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
 }
 
   </style>
@@ -74,14 +93,16 @@ button:hover { background: #465b46; }
   <main>
     <h1>Дикие земли</h1>
     <p class="hint">Исследуй остров и найди место для лагеря</p>
-    <div class="frame">
-      <canvas id="world" width="960" height="600"></canvas>
-    </div>
-    <div id="hud">
-      <span>WASD / стрелки — движение</span>
-      <span id="message">Ты проснулся на незнакомом острове.</span>
-      <button id="mapButton" type="button">Показать карту</button>
-    </div>
+<div class="frame">
+  <canvas id="world" width="960" height="600"></canvas>
+</div>
+
+<div id="hud">
+  <span>WASD / стрелки — движение</span>
+  <span id="message">Ты проснулся на незнакомом острове.</span>
+  <button id="mapButton" type="button">Показать карту</button>
+</div>
+
   </main>
   <script type="module" src="src/main.js"></script>
 </body>
