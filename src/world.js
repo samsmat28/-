@@ -25,7 +25,9 @@ const mountain =
 if (
   (ny > 0.35 && ny < 0.63 && mountain > 1.65) ||
   (ny > 0.78 && nx > 0.35 && nx < 0.7 && mountain > 1.2)
-) return "mountain";
+) {
+  return "mountain";
+}
 
 const riverX = 44 + Math.sin(y * 0.12) * 8 + Math.sin(y * 0.045) * 6;
 if (Math.abs(x - riverX) < 1.4) return "river";
@@ -50,13 +52,14 @@ const trees = [];
 const rocks = [];
 for (let y = 2; y < height - 2; y++) {
 for (let x = 2; x < width - 2; x++) {
-if (tiles[y][x] === "forest" && random() < 0.20) {
+if (tiles[y][x] === "forest" && random() < 0.2) {
 trees.push({ x, y });
 }
-if (tiles[y][x] === "mountain" && random() < 0.10) {
-rocks.push({ x, y });
+  if (tiles[y][x] === "mountain" && random() < 0.1) {
+    rocks.push({ x, y });
+  }
 }
-}
+
 }
 const landmarks = [
 { x: 69, y: 33, icon: "⌂", name: "Старые руины" },
@@ -64,7 +67,15 @@ const landmarks = [
 { x: 81, y: 48, icon: "●", name: "Оазис" },
 { x: 50, y: 10, icon: "▲", name: "Ледяная пещера" },
 ];
-return { width, height, tiles, colors, trees, rocks, landmarks };
+return {
+width,
+height,
+tiles,
+colors,
+trees,
+rocks,
+landmarks,
+};
 }
 export function drawWorld(ctx, canvas, world, player, fullMap) {
 const tileSize = 24;
@@ -85,8 +96,14 @@ startY = (world.height - rows) / 2;
 scale = tileSize;
 columns = viewCols;
 rows = viewRows;
-startX = Math.max(0, Math.min(world.width - viewCols, player.x - viewCols / 2));
-startY = Math.max(0, Math.min(world.height - viewRows, player.y - viewRows / 2));
+startX = Math.max(
+0,
+Math.min(world.width - viewCols, player.x - viewCols / 2)
+);
+startY = Math.max(
+0,
+Math.min(world.height - viewRows, player.y - viewRows / 2)
+);
 }
 ctx.clearRect(0, 0, canvas.width, canvas.height);
 for (let sy = 0; sy < rows; sy++) {
@@ -129,8 +146,12 @@ const py = sy * scale;
 function screenPosition(x, y) {
 const sx = Math.floor(x - startX);
 const sy = Math.floor(y - startY);
-if (sx < 0 || sy < 0 || sx >= columns || sy >= rows) return null;
+if (sx < 0 || sy < 0 || sx >= columns || sy >= rows) {
+  return null;
+}
+
 return { x: sx * scale, y: sy * scale };
+
 }
 for (const tree of world.trees) {
 const pos = screenPosition(tree.x, tree.y);
@@ -177,6 +198,5 @@ ctx.fillStyle = "#d2ae83";
 ctx.fillRect(playerPos.x + 8 * unit, playerPos.y + 4 * unit, 9 * unit, 8 * unit);
 ctx.fillStyle = "#ddd3b1";
 ctx.fillRect(playerPos.x + 9 * unit, playerPos.y + 2 * unit, 7 * unit, 3 * unit);
-
 }
 }
