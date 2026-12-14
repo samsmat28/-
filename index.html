@@ -4,7 +4,71 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Дикие земли — выживание</title>
-  <script type="module" src="src/main.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #17211d;
+  color: #e8e2cf;
+  font: 15px system-ui, sans-serif;
+}
+
+main {
+  width: min(96vw, 1100px);
+  margin: 24px auto;
+  padding: 0 12px;
+  text-align: center;
+}
+
+h1 { margin: 0 0 4px; font-size: 26px; }
+.hint { margin: 0 0 14px; color: #bdc5b4; }
+
+.frame {
+  position: relative;
+  overflow: hidden;
+  border: 4px solid #39483a;
+  background: #397c88;
+  box-shadow: 0 12px 40px #0006;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+#hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  color: #e8dfbd;
+  background: #202a25;
+  text-align: left;
+}
+
+#message { color: #d7bd76; }
+
+button {
+  border: 1px solid #78836b;
+  border-radius: 6px;
+  background: #354638;
+  color: #f0ead8;
+  padding: 8px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover { background: #465b46; }
+
+@media (max-width: 600px) {
+  main { margin: 10px auto; }
+  #hud { font-size: 12px; flex-wrap: wrap; }
+}
+
+  </style>
 </head>
 <body>
   <main>
@@ -19,267 +83,6 @@
       <button id="mapButton" type="button">Показать карту</button>
     </div>
   </main>
-  <script>
-    const canvas = document.querySelector("#world");
-    const ctx = canvas.getContext("2d");
-    const message = document.querySelector("#message");
-    const mapButton = document.querySelector("#mapButton");
-
-    const tile = 24;
-    const mapWidth = 100;
-    const mapHeight = 70;
-    const viewCols = canvas.width / tile;
-    const viewRows = canvas.height / tile;
-
-    let fullMap = false;
-    let seed = 84721;
-
-    function random() {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
-    }
-
-    function terrainAt(x, y) {
-      const nx = x / mapWidth;
-      const ny = y / mapHeight;
-      const island =
-        ((x - 49) ** 2) / 2450 +
-        ((y - 35) ** 2) / 1050;
-
-      if (island > 1) return "water";
-      if (ny < 0.19 && island < 0.92) return "snow";
-      if (nx > 0.76 && ny > 0.2 && ny < 0.78) return "desert";
-      if (nx < 0.31 && ny > 0.58) return "swamp";
-
-      const mountain =
-        Math.sin(x * 0.24) +
-        Math.cos(y * 0.31) +
-        Math.sin((x + y) * 0.17);
-
-      if (
-        (ny > 0.35 && ny < 0.63 && mountain > 1.65) ||
-        (ny > 0.78 && nx > 0.35 && nx < 0.7 && mountain > 1.2)
-      ) return "mountain";
-
-      const riverX = 44 + Math.sin(y * 0.12) * 8 + Math.sin(y * 0.045) * 6;
-      if (Math.abs(x - riverX) < 1.4) return "river";
-
-      return random() > 0.27 ? "forest" : "field";
-    }
-
-    const map = Array.from({ length: mapHeight }, (_, y) =>
-      Array.from({ length: mapWidth }, (_, x) => terrainAt(x, y))
-    );
-
-    const colors = {
-      water: ["#347888", "#397f8a", "#316f7c"],
-      river: ["#438c96", "#4b98a0", "#3b7d8b"],
-      forest: ["#42633b", "#496e3f", "#3d5c38", "#517746"],
-      field: ["#718447", "#7b8d4b", "#687b42"],
-      mountain: ["#77786b", "#858477", "#6e7068"],
-      snow: ["#c5c6b6", "#d4d2c2", "#b8c5c2"],
-      desert: ["#b89a5e", "#c5a867", "#ad8d52"],
-      swamp: ["#59664a", "#626d4c", "#515f46"],
-    };
-
-    const trees = [];
-    const rocks = [];
-    const landmarks = [
-      { x: 69, y: 33, icon: "⌂", name: "Старые руины" },
-      { x: 31, y: 54, icon: "⌂", name: "Заброшенный лагерь" },
-      { x: 81, y: 48, icon: "●", name: "Оазис" },
-      { x: 50, y: 10, icon: "▲", name: "Ледяная пещера" },
-    ];
-
-    for (let y = 2; y < mapHeight - 2; y++) {
-      for (let x = 2; x < mapWidth - 2; x++) {
-        const terrain = map[y][x];
-        if (terrain === "forest" && random() < 0.20) trees.push({ x, y });
-        if (terrain === "mountain" && random() < 0.10) rocks.push({ x, y });
-      }
-    }
-
-    const player = { x: 48, y: 37 };
-
-    function drawTerrain(startX, startY, scale, columns, rows) {
-      for (let sy = 0; sy < rows; sy++) {
-        for (let sx = 0; sx < columns; sx++) {
-          const mx = Math.floor(startX + sx);
-          const my = Math.floor(startY + sy);
-          const terrain = map[my]?.[mx] || "water";
-          const palette = colors[terrain];
-          const shade = (mx * 17 + my * 31) % palette.length;
-          const px = sx * scale;
-          const py = sy * scale;
-
-          ctx.fillStyle = palette[shade];
-          ctx.fillRect(px, py, scale, scale);
-
-          // Едва заметные границы тайлов
-          ctx.strokeStyle = "#18241d20";
-          ctx.lineWidth = 1;
-          ctx.strokeRect(px, py, scale, scale);
-
-          if (terrain === "field" && (mx * 7 + my * 11) % 9 === 0) {
-            ctx.fillStyle = "#9a9a5a";
-            ctx.fillRect(px + scale * 0.35, py + scale * 0.35, Math.max(1, scale * 0.12), Math.max(1, scale * 0.12));
-          }
-
-          if (terrain === "snow" && (mx + my) % 8 === 0) {
-            ctx.fillStyle = "#e6e2d2";
-            ctx.fillRect(px + scale * 0.3, py + scale * 0.3, Math.max(1, scale * 0.15), Math.max(1, scale * 0.15));
-          }
-        }
-      }
-    }
-
-    function drawObjects(startX, startY, scale, columns, rows, showPlayer) {
-      function visible(x, y) {
-        const sx = Math.floor(x - startX);
-        const sy = Math.floor(y - startY);
-        return sx >= 0 && sy >= 0 && sx < columns && sy < rows
-          ? { sx, sy }
-          : null;
-      }
-
-      for (const tree of trees) {
-        const pos = visible(tree.x, tree.y);
-        if (!pos) continue;
-        const px = pos.sx * scale;
-        const py = pos.sy * scale;
-        const unit = scale / 24;
-
-        ctx.fillStyle = "#304b32";
-        ctx.fillRect(px + 10 * unit, py + 12 * unit, 5 * unit, 10 * unit);
-        ctx.fillStyle = "#263f2d";
-        ctx.fillRect(px + 5 * unit, py + 5 * unit, 15 * unit, 13 * unit);
-        ctx.fillStyle = "#557748";
-        ctx.fillRect(px + 8 * unit, py + 2 * unit, 10 * unit, 9 * unit);
-      }
-
-      for (const rock of rocks) {
-        const pos = visible(rock.x, rock.y);
-        if (!pos) continue;
-        const px = pos.sx * scale;
-        const py = pos.sy * scale;
-        const unit = scale / 24;
-
-        ctx.fillStyle = "#a9aa99";
-        ctx.fillRect(px + 5 * unit, py + 10 * unit, 14 * unit, 10 * unit);
-        ctx.fillStyle = "#c1c0ae";
-        ctx.fillRect(px + 9 * unit, py + 6 * unit, 8 * unit, 8 * unit);
-      }
-
-      for (const place of landmarks) {
-        const pos = visible(place.x, place.y);
-        if (!pos) continue;
-        const px = pos.sx * scale;
-        const py = pos.sy * scale;
-        const unit = scale / 24;
-
-        ctx.fillStyle = "#332f28";
-        ctx.fillRect(px + 3 * unit, py + 5 * unit, 18 * unit, 15 * unit);
-        ctx.fillStyle = "#bd9b61";
-        ctx.fillRect(px + 7 * unit, py + 9 * unit, 10 * unit, 11 * unit);
-        ctx.fillStyle = "#e2d3a6";
-        ctx.font = `${Math.max(7, 16 * unit)}px monospace`;
-        ctx.textAlign = "center";
-        ctx.fillText(place.icon, px + scale / 2, py + 17 * unit);
-      }
-
-      if (showPlayer) {
-        const pos = visible(player.x, player.y);
-        if (pos) {
-          const px = pos.sx * scale;
-          const py = pos.sy * scale;
-          const unit = scale / 24;
-
-          ctx.fillStyle = "#18211f";
-          ctx.fillRect(px + 7 * unit, py + 11 * unit, 11 * unit, 11 * unit);
-          ctx.fillStyle = "#d2ae83";
-          ctx.fillRect(px + 8 * unit, py + 4 * unit, 9 * unit, 8 * unit);
-          ctx.fillStyle = "#ddd3b1";
-          ctx.fillRect(px + 9 * unit, py + 2 * unit, 7 * unit, 3 * unit);
-        }
-      }
-    }
-
-    function drawWorld() {
-      if (fullMap) {
-        const scale = Math.min(canvas.width / mapWidth, canvas.height / mapHeight);
-        const columns = Math.ceil(canvas.width / scale);
-        const rows = Math.ceil(canvas.height / scale);
-        const startX = (mapWidth - columns) / 2;
-        const startY = (mapHeight - rows) / 2;
-
-        drawTerrain(startX, startY, scale, columns, rows);
-        drawObjects(startX, startY, scale, columns, rows, true);
-      } else {
-        const startX = Math.max(0, Math.min(mapWidth - viewCols, player.x - viewCols / 2));
-        const startY = Math.max(0, Math.min(mapHeight - viewRows, player.y - viewRows / 2));
-
-        drawTerrain(startX, startY, tile, viewCols, viewRows);
-        drawObjects(startX, startY, tile, viewCols, viewRows, true);
-      }
-    }
-
-    function terrainName(type) {
-      return {
-        forest: "лес",
-        field: "луг",
-        mountain: "горы",
-        snow: "снег",
-        desert: "пустыня",
-        swamp: "болото",
-      }[type] || "остров";
-    }
-
-    function move(dx, dy) {
-      const nx = player.x + dx;
-      const ny = player.y + dy;
-      const terrain = map[ny]?.[nx];
-
-      if (terrain && terrain !== "water" && terrain !== "river") {
-        player.x = nx;
-        player.y = ny;
-
-        const nearest = landmarks.find(place =>
-          Math.abs(place.x - nx) + Math.abs(place.y - ny) < 4
-        );
-
-        message.textContent = nearest
-          ? `Рядом: ${nearest.name}`
-          : `Местность: ${terrainName(terrain)}`;
-
-        drawWorld();
-      }
-    }
-
-    mapButton.addEventListener("click", () => {
-      fullMap = !fullMap;
-      mapButton.textContent = fullMap ? "Вернуться к игроку" : "Показать карту";
-      message.textContent = fullMap
-        ? "Полная карта острова"
-        : "Ты вернулся к исследованию";
-      drawWorld();
-    });
-
-    window.addEventListener("keydown", event => {
-      const key = event.key.toLowerCase();
-      const moves = {
-        arrowup: [0, -1], w: [0, -1],
-        arrowdown: [0, 1], s: [0, 1],
-        arrowleft: [-1, 0], a: [-1, 0],
-        arrowright: [1, 0], d: [1, 0],
-      };
-
-      if (moves[key]) {
-        event.preventDefault();
-        move(...moves[key]);
-      }
-    });
-
-    drawWorld();
-  </script>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
