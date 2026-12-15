@@ -24,52 +24,71 @@ snow: ["#c5c6b6", "#d4d2c2", "#b8c5c2"],
 desert: ["#b89a5e", "#c5a867", "#ad8d52"],
 swamp: ["#59664a", "#626d4c", "#515f46"]
 };
+function islandValue(x, y) {
+const dx = (x - 49) / 47;
+const dy = (y - 35) / 31;
+return dx * dx + dy * dy + noise(x, y, 0.08) * 0.07;
+}
 function terrainAt(x, y) {
-const dx = (x - 49) / 48;
-const dy = (y - 35) / 32;
-const islandEdge = dx * dx + dy * dy + noise(x, y, 0.08) * 0.08;
-if (islandEdge > 1) return "water";
-
+if (islandValue(x, y) > 1) return "water";
 const riverCenter =
   37 + Math.sin(y * 0.14) * 7 + Math.sin(y * 0.055) * 5;
 const riverWidth = 1.15 + (Math.sin(y * 0.21) + 1) * 0.35;
 
 if (Math.abs(x - riverCenter) < riverWidth) return "river";
 
-const ridgeCenter =
-  48 + Math.sin(x * 0.12) * 1.8 + Math.sin(x * 0.29) * 0.7;
-const ridgeDistance = Math.abs(y - ridgeCenter);
-const mountainNoise = noise(x + 13, y, 0.18);
+const snowField =
+  Math.pow((x - 51) / 19, 2) +
+  Math.pow((y - 10) / 10, 2) +
+  noise(x + 7, y, 0.16) * 0.22;
 
-// Один горный хребет в северной части острова.
-if (x > 34 && x < 66 && ridgeDistance < 3.2 + mountainNoise) {
-  return "mountain";
-}
+if (snowField < 1) return "snow";
 
-// Снег лежит только на верхних участках хребта.
-if (
-  x > 37 &&
-  x < 63 &&
-  y < 16 &&
-  ridgeDistance < 2.2 + mountainNoise
-) {
-  return "snow";
-}
+const desertField =
+  Math.pow((x - 82) / 17, 2) +
+  Math.pow((y - 34) / 23, 2) +
+  noise(x, y + 9, 0.14) * 0.24;
 
-// Пустыня на востоке, с неровным краем.
-const desertEdge = 75 + noise(x, y + 40, 0.11) * 7;
-if (x > desertEdge && y > 13 && y < 59) return "desert";
+if (desertField < 1) return "desert";
 
-// Болото на юго-западе.
-const swampEdge = 27 + noise(x - 20, y, 0.1) * 5;
-if (x < swampEdge && y > 45) return "swamp";
+const swampField =
+  Math.pow((x - 20) / 16, 2) +
+  Math.pow((y - 55) / 12, 2) +
+  noise(x - 9, y, 0.15) * 0.22;
 
-// Лесные массивы разделены открытыми полянами.
-const forestAmount =
-  noise(x, y, 0.13) +
-  noise(x + 21, y - 13, 0.07);
+if (swampField < 1) return "swamp";
 
-if (forestAmount > -0.02) return "forest";
+// Несколько маленьких горных групп, не сплошной хребет.
+const mountainOne =
+  Math.pow((x - 49) / 8, 2) +
+  Math.pow((y - 25) / 6, 2) +
+  noise(x + 11, y, 0.23) * 0.3;
+
+const mountainTwo =
+  Math.pow((x - 66) / 6, 2) +
+  Math.pow((y - 57) / 5, 2) +
+  noise(x, y + 14, 0.25) * 0.28;
+
+if (mountainOne < 1 || mountainTwo < 1) return "mountain";
+
+// Лесные массивы естественной формы среди открытых лугов.
+const forestA =
+  Math.pow((x - 20) / 21, 2) +
+  Math.pow((y - 23) / 20, 2) +
+  noise(x, y, 0.12) * 0.34;
+
+const forestB =
+  Math.pow((x - 46) / 16, 2) +
+  Math.pow((y - 46) / 17, 2) +
+  noise(x + 20, y - 10, 0.14) * 0.32;
+
+const forestC =
+  Math.pow((x - 70) / 13, 2) +
+  Math.pow((y - 24) / 13, 2) +
+  noise(x - 12, y + 17, 0.15) * 0.3;
+
+if (forestA < 1 || forestB < 1 || forestC < 1) return "forest";
+
 return "field";
 
 }
@@ -82,65 +101,38 @@ for (let x = 0; x < width; x++) {
 tiles.push(row);
 
 }
-// Узкая переходная полоса по краям биомов; сама карта не перерисовывается поверх себя.
-const originalTiles = tiles.map(function(row) {
-return row.slice();
-});
-for (let y = 1; y < height - 1; y++) {
-for (let x = 1; x < width - 1; x++) {
-const current = originalTiles[y][x];
-  if (
-    current === "water" ||
-    current === "river" ||
-    current === "mountain" ||
-    current === "snow"
-  ) {
-    continue;
-  }
-
-  let touchesWater = false;
-  let touchesMountain = false;
-
-  for (let oy = -1; oy <= 1; oy++) {
-    for (let ox = -1; ox <= 1; ox++) {
-      const neighbor = originalTiles[y + oy][x + ox];
-
-      if (neighbor === "water" || neighbor === "river") {
-        touchesWater = true;
-      }
-
-      if (neighbor === "mountain") {
-        touchesMountain = true;
-      }
-    }
-  }
-
-  if (touchesMountain && current !== "desert" && current !== "swamp") {
-    tiles[y][x] = "field";
-  } else if (touchesWater && current === "desert") {
-    tiles[y][x] = "field";
-  }
-}
-
-}
 const trees = [];
 const rocks = [];
 for (let y = 2; y < height - 2; y++) {
 for (let x = 2; x < width - 2; x++) {
-if (tiles[y][x] === "forest" && random() < 0.24) {
+if (tiles[y][x] === "forest" && random() < 0.2) {
 trees.push({ x: x, y: y });
 }
-  if (tiles[y][x] === "mountain" && random() < 0.18) {
+  if (tiles[y][x] === "mountain" && random() < 0.16) {
     rocks.push({ x: x, y: y });
   }
 }
 
 }
+// Убираем деревья и камни с поляны, оставленной для будущего лагеря.
+const clearing = { x: 57, y: 39, radius: 5 };
+for (let y = clearing.y - clearing.radius; y <= clearing.y + clearing.radius; y++) {
+for (let x = clearing.x - clearing.radius; x <= clearing.x + clearing.radius; x++) {
+const dx = x - clearing.x;
+const dy = y - clearing.y;
+  if (dx * dx + dy * dy <= clearing.radius * clearing.radius && tiles[y]) {
+    if (tiles[y][x] !== "water" && tiles[y][x] !== "river") {
+      tiles[y][x] = "field";
+    }
+  }
+}
+
+}
 const landmarks = [
-{ x: 49, y: 46, icon: "cave", name: "Вход в пещеру", type: "cave" },
-{ x: 69, y: 35, icon: "ruin", name: "Старые руины", type: "ruin" },
-{ x: 31, y: 54, icon: "ruin", name: "Заброшенные руины", type: "ruin" },
-{ x: 82, y: 39, icon: "oasis", name: "Оазис", type: "oasis" }
+{ x: 49, y: 25, icon: "cave", name: "Вход в пещеру", type: "cave" },
+{ x: 70, y: 37, icon: "ruin", name: "Старые руины", type: "ruin" },
+{ x: 25, y: 51, icon: "ruin", name: "Заброшенные руины", type: "ruin" },
+{ x: 84, y: 39, icon: "oasis", name: "Оазис", type: "oasis" }
 ];
 return {
 width: width,
@@ -193,22 +185,36 @@ const py = sy * scale;
   ctx.fillStyle = palette[shade];
   ctx.fillRect(px, py, scale, scale);
 
-  ctx.strokeStyle = "#18241d18";
-  ctx.lineWidth = Math.max(0.5, scale / 24);
+  // Мягкие вариации цвета помогают убрать ощущение ровной шахматной сетки.
+  const grain = Math.sin(mx * 1.7 + my * 2.3) * Math.cos(my * 1.1);
+  if (grain > 0.55) {
+    ctx.fillStyle = "rgba(235, 220, 160, 0.045)";
+    ctx.fillRect(px, py, scale, scale);
+  } else if (grain < -0.55) {
+    ctx.fillStyle = "rgba(20, 30, 20, 0.055)";
+    ctx.fillRect(px, py, scale, scale);
+  }
+
+  ctx.strokeStyle = "rgba(20, 30, 25, 0.10)";
+  ctx.lineWidth = Math.max(0.5, scale / 30);
   ctx.strokeRect(px, py, scale, scale);
 
-  if (terrain === "field" && (mx * 7 + my * 11) % 9 === 0) {
-    ctx.fillStyle = "#9a9a5a";
+  // Мелкая естественная фактура травы.
+  if (
+    (terrain === "field" || terrain === "forest" || terrain === "swamp") &&
+    (mx * 7 + my * 11) % 7 === 0
+  ) {
+    ctx.fillStyle = terrain === "swamp" ? "#788054" : "#a0a15b";
     ctx.fillRect(
-      px + scale * 0.35,
-      py + scale * 0.35,
+      px + scale * 0.28,
+      py + scale * 0.62,
       Math.max(1, scale * 0.12),
-      Math.max(1, scale * 0.12)
+      Math.max(1, scale * 0.07)
     );
   }
 
   if (terrain === "snow" && (mx + my) % 8 === 0) {
-    ctx.fillStyle = "#e6e2d2";
+    ctx.fillStyle = "#ece9da";
     ctx.fillRect(
       px + scale * 0.3,
       py + scale * 0.3,
@@ -217,13 +223,13 @@ const py = sy * scale;
     );
   }
 
-  if (terrain === "desert" && (mx + my) % 11 === 0) {
-    ctx.fillStyle = "#d4b977";
+  if (terrain === "desert" && (mx + my) % 7 === 0) {
+    ctx.fillStyle = "rgba(105, 74, 39, 0.28)";
     ctx.fillRect(
-      px + scale * 0.28,
-      py + scale * 0.68,
-      Math.max(1, scale * 0.18),
-      Math.max(1, scale * 0.06)
+      px + scale * 0.2,
+      py + scale * 0.65,
+      Math.max(1, scale * 0.24),
+      Math.max(1, scale * 0.08)
     );
   }
 }
@@ -243,23 +249,23 @@ return {
 };
 
 }
-// Камни рисуются внутри drawWorld, поверх горного рельефа.
+// Небольшие многослойные скалы, а не сплошная серая область.
 for (const rock of world.rocks) {
 const pos = screenPosition(rock.x, rock.y);
 if (!pos) continue;
 const u = pos.unit;
 
-ctx.fillStyle = "#555950";
-ctx.fillRect(pos.x + 3 * u, pos.y + 8 * u, 18 * u, 13 * u);
+ctx.fillStyle = "#4d5049";
+ctx.fillRect(pos.x + 5 * u, pos.y + 13 * u, 14 * u, 7 * u);
 
-ctx.fillStyle = "#929387";
-ctx.fillRect(pos.x + 5 * u, pos.y + 5 * u, 11 * u, 10 * u);
+ctx.fillStyle = "#77796f";
+ctx.fillRect(pos.x + 7 * u, pos.y + 8 * u, 10 * u, 9 * u);
 
-ctx.fillStyle = "#c5c4b2";
-ctx.fillRect(pos.x + 8 * u, pos.y + 3 * u, 6 * u, 6 * u);
+ctx.fillStyle = "#9c9b8e";
+ctx.fillRect(pos.x + 9 * u, pos.y + 5 * u, 6 * u, 6 * u);
 
-ctx.fillStyle = "#e0dfd0";
-ctx.fillRect(pos.x + 9 * u, pos.y + 3 * u, 3 * u, 2 * u);
+ctx.fillStyle = "#cbc9b8";
+ctx.fillRect(pos.x + 10 * u, pos.y + 5 * u, 3 * u, 2 * u);
 
 }
 for (const tree of world.trees) {
@@ -283,32 +289,21 @@ if (!pos) continue;
 const u = pos.unit;
 
 if (place.type === "cave") {
-  // Каменная рамка и тёмный арочный вход у основания хребта.
-  ctx.fillStyle = "#48483f";
-  ctx.fillRect(pos.x + 3 * u, pos.y + 6 * u, 18 * u, 16 * u);
+  // Маленький хорошо различимый вход в отдельный подземный мир.
+  ctx.fillStyle = "#77796f";
+  ctx.fillRect(pos.x + 4 * u, pos.y + 8 * u, 16 * u, 14 * u);
 
   ctx.fillStyle = "#171816";
-  ctx.fillRect(pos.x + 7 * u, pos.y + 10 * u, 10 * u, 12 * u);
+  ctx.fillRect(pos.x + 7 * u, pos.y + 11 * u, 10 * u, 11 * u);
 
-  ctx.fillStyle = "#d0cdbb";
-  ctx.fillRect(pos.x + 7 * u, pos.y + 7 * u, 10 * u, 3 * u);
-
-  ctx.fillStyle = "#a19f90";
-  ctx.fillRect(pos.x + 4 * u, pos.y + 10 * u, 3 * u, 10 * u);
-  ctx.fillRect(pos.x + 17 * u, pos.y + 10 * u, 3 * u, 10 * u);
+  ctx.fillStyle = "#c5c4b2";
+  ctx.fillRect(pos.x + 8 * u, pos.y + 8 * u, 8 * u, 3 * u);
 } else {
-  ctx.fillStyle = "#332f28";
-  ctx.fillRect(pos.x + 4 * u, pos.y + 8 * u, 16 * u, 13 * u);
+  ctx.fillStyle = "#65543c";
+  ctx.fillRect(pos.x + 7 * u, pos.y + 12 * u, 10 * u, 8 * u);
 
-  ctx.fillStyle = "#bd9b61";
-  ctx.fillRect(pos.x + 7 * u, pos.y + 11 * u, 10 * u, 10 * u);
-
-  ctx.fillStyle = "#e2d3a6";
-  ctx.font = Math.max(7, 14 * u) + "px monospace";
-  ctx.textAlign = "center";
-
-  const icon = place.type === "oasis" ? "●" : "⌂";
-  ctx.fillText(icon, pos.x + scale / 2, pos.y + 18 * u);
+  ctx.fillStyle = "#c1a06a";
+  ctx.fillRect(pos.x + 9 * u, pos.y + 9 * u, 6 * u, 6 * u);
 }
 
 }
