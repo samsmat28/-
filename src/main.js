@@ -1,8 +1,14 @@
 import { createWorld, drawWorld } from "./world.js";
 const canvas = document.querySelector("#world");
-const ctx = canvas.getContext("2d");
 const message = document.querySelector("#message");
 const mapButton = document.querySelector("#mapButton");
+if (!canvas || !message || !mapButton) {
+throw new Error("Не найдены canvas, сообщение или кнопка карты в index.html.");
+}
+const ctx = canvas.getContext("2d");
+if (!ctx) {
+throw new Error("Не удалось запустить Canvas.");
+}
 const world = createWorld();
 const player = { x: 48, y: 37 };
 let fullMap = false;
@@ -23,22 +29,24 @@ return names[type] || "остров";
 function move(dx, dy) {
 const x = player.x + dx;
 const y = player.y + dy;
-const terrain = world.tiles[y] && world.tiles[y][x];
+const row = world.tiles[y];
+const terrain = row ? row[x] : null;
 if (!terrain || terrain === "water" || terrain === "river") {
 return;
 }
 player.x = x;
 player.y = y;
-let landmarkName = "";
+let nearbyLandmark = null;
 for (const place of world.landmarks) {
 const distance = Math.abs(place.x - x) + Math.abs(place.y - y);
 if (distance < 4) {
-landmarkName = place.name;
-break;
+  nearbyLandmark = place;
+  break;
 }
+
 }
-if (landmarkName) {
-message.textContent = "Рядом: " + landmarkName;
+if (nearbyLandmark) {
+message.textContent = "Рядом: " + nearbyLandmark.name;
 } else {
 message.textContent = "Местность: " + terrainName(terrain);
 }
