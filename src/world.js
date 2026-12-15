@@ -20,9 +20,9 @@ swamp: ["#59664a", "#626d4c", "#515f46"]
 function terrainAt(x, y) {
 const nx = x / width;
 const ny = y / height;
-const island =
-((x - 49) * (x - 49)) / 2450 +
-((y - 35) * (y - 35)) / 1050;
+const dx = x - 49;
+const dy = y - 35;
+const island = (dx * dx) / 2450 + (dy * dy) / 1050;
 if (island > 1) return "water";
 if (ny < 0.19 && island < 0.92) return "snow";
 if (nx > 0.76 && ny > 0.2 && ny < 0.78) return "desert";
@@ -38,25 +38,26 @@ if (ny > 0.35 && ny < 0.63 && mountain > 1.65) {
 }
 
 if (ny > 0.78 && nx > 0.35 && nx < 0.7 && mountain > 1.2) {
-return "mountain";
-} 
+  return "mountain";
 }
 
 const riverX =
   44 + Math.sin(y * 0.12) * 8 + Math.sin(y * 0.045) * 6;
 
 if (Math.abs(x - riverX) < 1.4) return "river";
-
 if (random() > 0.27) return "forest";
+
 return "field";
 
 }
 for (let y = 0; y < height; y++) {
 const row = [];
 for (let x = 0; x < width; x++) {
-row.push(terrainAt(x, y));
+  row.push(terrainAt(x, y));
 }
+
 tiles.push(row);
+
 }
 const trees = [];
 const rocks = [];
@@ -105,8 +106,14 @@ startY = (world.height - rows) / 2;
 } else {
 columns = viewCols;
 rows = viewRows;
-startX = Math.max(0, Math.min(world.width - viewCols, player.x - viewCols / 2));
-startY = Math.max(0, Math.min(world.height - viewRows, player.y - viewRows / 2));
+startX = Math.max(
+0,
+Math.min(world.width - viewCols, player.x - viewCols / 2)
+);
+startY = Math.max(
+0,
+Math.min(world.height - viewRows, player.y - viewRows / 2)
+);
 }
 ctx.clearRect(0, 0, canvas.width, canvas.height);
 for (let sy = 0; sy < rows; sy++) {
@@ -116,10 +123,11 @@ const my = Math.floor(startY + sy);
 const terrain = world.tiles[my] && world.tiles[my][mx]
 ? world.tiles[my][mx]
 : "water";
-const palette = world.colors[terrain];
-const shade = (mx * 17 + my * 31) % palette.length;
-const px = sx * scale;
-const py = sy * scale;
+  const palette = world.colors[terrain];
+  const shade = (mx * 17 + my * 31) % palette.length;
+  const px = sx * scale;
+  const py = sy * scale;
+
   ctx.fillStyle = palette[shade];
   ctx.fillRect(px, py, scale, scale);
   ctx.strokeStyle = "#18241d20";
@@ -128,22 +136,34 @@ const py = sy * scale;
 
   if (terrain === "field" && (mx * 7 + my * 11) % 9 === 0) {
     ctx.fillStyle = "#9a9a5a";
-    ctx.fillRect(px + scale * 0.35, py + scale * 0.35, Math.max(1, scale * 0.12), Math.max(1, scale * 0.12));
+    ctx.fillRect(
+      px + scale * 0.35,
+      py + scale * 0.35,
+      Math.max(1, scale * 0.12),
+      Math.max(1, scale * 0.12)
+    );
   }
 
   if (terrain === "snow" && (mx + my) % 8 === 0) {
     ctx.fillStyle = "#e6e2d2";
-    ctx.fillRect(px + scale * 0.3, py + scale * 0.3, Math.max(1, scale * 0.15), Math.max(1, scale * 0.15));
+    ctx.fillRect(
+      px + scale * 0.3,
+      py + scale * 0.3,
+      Math.max(1, scale * 0.15),
+      Math.max(1, scale * 0.15)
+    );
   }
 }
 
 }
-function drawAt(x, y, callback) {
+function drawAt(x, y, drawObject) {
 const sx = Math.floor(x - startX);
 const sy = Math.floor(y - startY);
-if (sx < 0 || sy < 0 || sx >= columns || sy >= rows) return;
+if (sx < 0 || sy < 0 || sx >= columns || sy >= rows) {
+  return;
+}
 
-callback(sx * scale, sy * scale, scale / 24);
+drawObject(sx * scale, sy * scale, scale / 24);
 
 }
 for (const tree of world.trees) {
