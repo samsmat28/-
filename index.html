@@ -4,105 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Дикие земли — выживание</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: #17211d;
-  color: #e8e2cf;
-  font: 15px system-ui, sans-serif;
-}
-
-main {
-  width: min(96vw, 1100px);
-  margin: 24px auto;
-  padding: 0 12px;
-  text-align: center;
-}
-
-h1 {
-  margin: 0 0 4px;
-  font-size: 26px;
-}
-
-.hint {
-  margin: 0 0 14px;
-  color: #bdc5b4;
-}
-
-.frame {
-  overflow: hidden;
-  border: 4px solid #39483a;
-  background: #397c88;
-  box-shadow: 0 12px 40px #0006;
-}
-
-canvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  image-rendering: pixelated;
-}
-
-#hud {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  color: #e8dfbd;
-  background: #202a25;
-  text-align: left;
-}
-
-#message {
-  color: #d7bd76;
-}
-
-button {
-  border: 1px solid #78836b;
-  border-radius: 6px;
-  background: #354638;
-  color: #f0ead8;
-  padding: 8px 14px;
-  font: inherit;
-  cursor: pointer;
-}
-
-button:hover {
-  background: #465b46;
-}
-
-@media (max-width: 600px) {
-  main {
-    margin: 10px auto;
-  }
-
-  #hud {
-    flex-wrap: wrap;
-    font-size: 12px;
-  }
-}
-
-  </style>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="src/main.js"></script>
 </head>
 <body>
-  <main>
-    <h1>Дикие земли</h1>
-    <p class="hint">Исследуй остров и найди место для лагеря</p>
-<div class="frame">
-  <canvas id="world" width="960" height="600"></canvas>
-</div>
+  <main class="game">
+    <header class="game-header">
+      <div>
+        <h1>Дикие земли</h1>
+        <p class="subtitle">Исследуй остров и найди место для лагеря</p>
+      </div>
+      <button id="mapButton" class="map-button" type="button">
+        Показать карту
+      </button>
+    </header>
+<section class="world-frame" aria-label="Игровой мир">
+  <canvas id="world" width="960" height="600">
+    Твой браузер не поддерживает Canvas.
+  </canvas>
+</section>
 
-<div id="hud">
+<footer class="game-footer">
   <span>WASD / стрелки — движение</span>
-  <span id="message">Ты проснулся на незнакомом острове.</span>
-  <button id="mapButton" type="button">Показать карту</button>
-</div>
+  <span id="message" aria-live="polite">
+    Ты проснулся на незнакомом острове.
+  </span>
+</footer>
 
   </main>
-<script type="module" src="src/main.js"></script></body>
+</body>
 </html>
