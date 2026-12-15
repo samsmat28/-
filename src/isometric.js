@@ -2,8 +2,6 @@ const canvas = document.querySelector("#isometric");
 const ctx = canvas.getContext("2d");
 const MAP_W = 96;
 const MAP_H = 64;
-const CELL_W = 16;
-const CELL_H = 8;
 const terrain = [];
 let seed = 39217;
 function random() {
@@ -78,235 +76,328 @@ mountain: ["#555850", "#686a61", "#77786b", "#494c47"],
 river: ["#347888", "#3b8590", "#438c96"],
 water: ["#164b6a", "#1a5573", "#205d79"]
 };
-function iso(x, y) {
-return {
-x: canvas.width / 2 + (x - y) * CELL_W / 2,
-y: 58 + (x + y) * CELL_H / 2
-};
-}
 function colorFor(type, x, y) {
-const values = palette[type];
-const index = Math.abs((x * 37 + y * 71 + x * y * 3) % values.length);
-return values[index];
+const colors = palette[type];
+const index = Math.abs((x * 37 + y * 71 + x * y * 3) % colors.length);
+return colors[index];
 }
-function drawDiamond(point, color, w, h) {
-ctx.fillStyle = color;
-ctx.beginPath();
-ctx.moveTo(point.x, point.y);
-ctx.lineTo(point.x + w / 2, point.y + h / 2);
-ctx.lineTo(point.x, point.y + h);
-ctx.lineTo(point.x - w / 2, point.y + h / 2);
-ctx.closePath();
-ctx.fill();
+function smoothstep(value) {
+const t = Math.max(0, Math.min(1, value));
+return t * t * (3 - 2 * t);
 }
 function drawOcean() {
-ctx.fillStyle = "#123e5b";
+const ocean = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+ocean.addColorStop(0, "#17445e");
+ocean.addColorStop(0.55, "#1c5870");
+ocean.addColorStop(1, "#123b57");
+ctx.fillStyle = ocean;
 ctx.fillRect(0, 0, canvas.width, canvas.height);
-for (let i = 0; i < 1300; i++) {
+for (let i = 0; i < 1100; i++) {
 const x = random() * canvas.width;
 const y = random() * canvas.height;
 ctx.fillStyle = random() > 0.5
-? "rgba(95, 160, 174, 0.22)"
-: "rgba(7, 37, 59, 0.28)";
+? "rgba(120, 174, 178, 0.12)"
+: "rgba(5, 30, 48, 0.13)";
 ctx.fillRect(x, y, 2 + random() * 5, 1 + random() * 2);
 }
 }
-function drawGround() {
+function screenPoint(x, y) {
+return {
+x: 54 + (x / MAP_W) * (canvas.width - 108),
+y: 38 + (y / MAP_H) * (canvas.height - 92)
+};
+}
+function drawSurface() {
+const cellW = (canvas.width - 108) / MAP_W;
+const cellH = (canvas.height - 92) / MAP_H;
+// Мягкая тень под островом, без ромбических краёв.
+ctx.save();
+ctx.shadowColor = "rgba(4, 22, 30, 0.65)";
+ctx.shadowBlur = 20;
+ctx.shadowOffsetY = 9;
+ctx.fillStyle = "#344d37";
+ctx.beginPath();
+for (let y = 0; y < MAP_H; y++) {
+for (let x = 0; x < MAP_W; x++) {
+if (terrain[y][x] === "water") continue;
+const p = screenPoint(x, y);
+ctx.rect(p.x, p.y, cellW + 1, cellH + 1);
+}
+}
+ctx.fill();
+ctx.restore();
 for (let y = 0; y < MAP_H; y++) {
 for (let x = 0; x < MAP_W; x++) {
 const type = terrain[y][x];
 if (type === "water") continue;
-  const p = iso(x, y);
+  const p = screenPoint(x, y);
+  const base = colorFor(type, x, y);
 
-  // Низкая боковая кромка острова создаёт лёгкий объём у берега.
-  const nearWater =
-    terrain[y - 1]?.[x] === "water" ||
-    terrain[y + 1]?.[x] === "water" ||
-    terrain[y]?.[x - 1] === "water" ||
-    terrain[y]?.[x + 1] === "water";
+  ctx.fillStyle = base;
+  ctx.fillRect(p.x, p.y, cellW + 1, cellH + 1);
 
-  if (nearWater) {
-    ctx.fillStyle = "#594d39";
+  // Мягкие переходы: полупрозрачные текстурные пятна между биомами.
+  const nearby = [
+    terrain[y - 1] && terrain[y - 1][x],
+    terrain[y + 1] && terrain[y + 1][x],
+    terrain[y] && terrain[y][x - 1],
+    terrain[y] && terrain[y][x + 1]
+  ];
+
+  for (let i = 0; i < nearby.length; i++) {
+    const neighbor = nearby[i];
+    if (!neighbor || neighbor === "water" || neighbor === type) continue;
+
+    const blend = smoothstep(0.22 + noise(x + i * 7, y - i * 5, 0.2) * 0.35);
+    if (blend > 0.42) {
+      ctx.fillStyle = colorFor(neighbor, x + 3, y + 5) + "33";
+      ctx.fillRect(
+        p.x + (i % 2) * cellW * 0.35,
+        p.y + Math.floor(i / 2) * cellH * 0.35,
+        cellW * 0.65,
+        cellH * 0.65
+      );
+    }
+  }
+
+  // Нерегулярная мягкая земляная фактура.
+  const texture = noise(x * 2 + 5, y * 2 - 3, 0.42);
+  if (type === "field" || type === "forest" || type === "swamp") {
+    if (texture > 0.18) {
+      ctx.fillStyle = "rgba(177, 174, 101, 0.18)";
+      ctx.beginPath();
+      ctx.ellipse(
+        p.x + cellW * (0.25 + random() * 0.5),
+        p.y + cellH * (0.25 + random() * 0.5),
+        cellW * (0.18 + random() * 0.2),
+        cellH * (0.18 + random() * 0.24),
+        random() * 2,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+  }
+
+  if (type === "desert" && texture > -0.15) {
+    ctx.fillStyle = "rgba(104, 72, 39, 0.16)";
     ctx.beginPath();
-    ctx.moveTo(p.x, p.y + CELL_H);
-    ctx.lineTo(p.x + CELL_W / 2, p.y + CELL_H * 1.45);
-    ctx.lineTo(p.x, p.y + CELL_H * 1.9);
-    ctx.lineTo(p.x - CELL_W / 2, p.y + CELL_H * 1.45);
-    ctx.closePath();
+    ctx.ellipse(
+      p.x + cellW * 0.5,
+      p.y + cellH * 0.5,
+      cellW * 0.34,
+      cellH * 0.25,
+      texture,
+      0,
+      Math.PI * 2
+    );
     ctx.fill();
   }
 
-  drawDiamond(p, colorFor(type, x, y), CELL_W, CELL_H);
-
-  // Неровный светлый берег.
-  if (nearWater) {
-    ctx.fillStyle = "rgba(222, 207, 159, 0.48)";
-    ctx.fillRect(p.x - 2, p.y + 3, 4, 1);
-  }
-
-  // Земляные детали, очень редкие, чтобы текстура не превращалась в шум.
-  if (type === "field" && (x * 11 + y * 7) % 17 === 0) {
-    ctx.fillStyle = "rgba(183, 166, 102, 0.55)";
-    ctx.fillRect(p.x - 2, p.y + 4, 2, 1);
-  }
-
-  if (type === "desert" && (x * 5 + y * 9) % 13 === 0) {
-    ctx.fillStyle = "rgba(111, 77, 42, 0.38)";
-    ctx.fillRect(p.x - 3, p.y + 4, 4, 1);
-  }
-
-  if (type === "snow" && (x + y) % 9 === 0) {
-    ctx.fillStyle = "rgba(255, 255, 245, 0.55)";
-    ctx.fillRect(p.x - 2, p.y + 2, 3, 1);
+  if (type === "snow" && texture > 0.05) {
+    ctx.fillStyle = "rgba(255, 255, 246, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(
+      p.x + cellW * 0.45,
+      p.y + cellH * 0.45,
+      cellW * 0.24,
+      cellH * 0.22,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
   }
 }
 
 }
 }
-function drawRiverHighlights() {
-for (let y = 1; y < MAP_H - 1; y++) {
-for (let x = 1; x < MAP_W - 1; x++) {
+function drawRiver() {
+const cellW = (canvas.width - 108) / MAP_W;
+const cellH = (canvas.height - 92) / MAP_H;
+ctx.save();
+ctx.lineCap = "round";
+ctx.lineJoin = "round";
+ctx.beginPath();
+let started = false;
+for (let y = 0; y < MAP_H; y++) {
+for (let x = 0; x < MAP_W; x++) {
 if (terrain[y][x] !== "river") continue;
-const p = iso(x, y);
-if ((x + y) % 3 === 0) {
-ctx.fillStyle = "rgba(178, 224, 219, 0.42)";
-ctx.fillRect(p.x - 2, p.y + 3, 4, 1);
+const p = screenPoint(x, y);
+if (!started) {
+ctx.moveTo(p.x + cellW / 2, p.y + cellH / 2);
+started = true;
+} else {
+ctx.lineTo(p.x + cellW / 2, p.y + cellH / 2);
 }
 }
 }
+ctx.strokeStyle = "#286f82";
+ctx.lineWidth = Math.max(8, cellW * 1.35);
+ctx.stroke();
+ctx.strokeStyle = "rgba(115, 193, 194, 0.65)";
+ctx.lineWidth = Math.max(2, cellW * 0.28);
+ctx.stroke();
+ctx.restore();
 }
 function drawTree(x, y, size) {
-const p = iso(x, y);
-ctx.fillStyle = "rgba(15, 25, 16, 0.34)";
+const p = screenPoint(x, y);
+const cx = p.x + 5;
+const cy = p.y + 8;
+ctx.fillStyle = "rgba(18, 30, 18, 0.26)";
 ctx.beginPath();
-ctx.ellipse(p.x + 5, p.y + 5, size * 0.34, 5, -0.15, 0, Math.PI * 2);
+ctx.ellipse(cx + size * 0.22, cy + 6, size * 0.62, size * 0.23, -0.15, 0, Math.PI * 2);
 ctx.fill();
 ctx.fillStyle = "#59402b";
-ctx.fillRect(p.x - 2, p.y - size * 0.2, 5, size * 0.42);
+ctx.fillRect(cx - 3, cy - size * 0.36, 7, size * 0.46);
 ctx.fillStyle = "#795333";
-ctx.fillRect(p.x - 1, p.y - size * 0.18, 2, size * 0.36);
-const tiers = [
-{ dx: -10, dy: 17, w: 20, h: 12, color: "#243f2b" },
-{ dx: -9, dy: 8, w: 18, h: 13, color: "#2d4d30" },
-{ dx: -7, dy: 0, w: 15, h: 12, color: "#385b35" },
-{ dx: -5, dy: -7, w: 11, h: 10, color: "#496c3b" },
-{ dx: -3, dy: -13, w: 7, h: 8, color: "#587744" }
+ctx.fillRect(cx - 1, cy - size * 0.34, 2, size * 0.4);
+const canopy = [
+{ x: -0.5, y: -1.05, w: 0.72, h: 0.52, c: "#29462e" },
+{ x: -0.28, y: -1.35, w: 0.7, h: 0.55, c: "#365936" },
+{ x: 0.02, y: -1.18, w: 0.67, h: 0.52, c: "#41663b" },
+{ x: -0.14, y: -1.63, w: 0.52, h: 0.48, c: "#4b7040" }
 ];
-for (const tier of tiers) {
-ctx.fillStyle = tier.color;
-ctx.fillRect(
-p.x + tier.dx * size / 38,
-p.y - size + tier.dy,
-tier.w * size / 38,
-tier.h
+for (const layer of canopy) {
+ctx.fillStyle = layer.c;
+ctx.beginPath();
+ctx.ellipse(
+cx + layer.x * size,
+cy + layer.y * size,
+layer.w * size * 0.55,
+layer.h * size * 0.55,
+-0.25,
+0,
+Math.PI * 2
 );
+ctx.fill();
 }
-ctx.fillStyle = "rgba(162, 175, 91, 0.58)";
-ctx.fillRect(p.x - size * 0.12, p.y - size + 8, size * 0.12, 3);
-ctx.fillRect(p.x + size * 0.04, p.y - size + 21, size * 0.1, 3);
+ctx.fillStyle = "rgba(164, 181, 91, 0.36)";
+ctx.beginPath();
+ctx.ellipse(cx - size * 0.12, cy - size * 1.38, size * 0.2, size * 0.12, -0.35, 0, Math.PI * 2);
+ctx.fill();
 }
 function drawMountain(x, y, size) {
-const p = iso(x, y);
-ctx.fillStyle = "rgba(15, 22, 20, 0.42)";
+const p = screenPoint(x, y);
+const cx = p.x + 7;
+const cy = p.y + 8;
+ctx.fillStyle = "rgba(15, 21, 20, 0.32)";
 ctx.beginPath();
-ctx.ellipse(p.x + 6, p.y + 5, size * 0.43, 6, -0.15, 0, Math.PI * 2);
+ctx.ellipse(cx + 7, cy + 5, size * 0.68, size * 0.25, -0.15, 0, Math.PI * 2);
 ctx.fill();
-ctx.fillStyle = "#454943";
+const peaks = [
+{ x: -0.35, h: 0.76, w: 0.52 },
+{ x: 0.08, h: 1.04, w: 0.62 },
+{ x: 0.48, h: 0.69, w: 0.48 }
+];
+for (const peak of peaks) {
+const px = cx + peak.x * size;
+const baseY = cy + 4;
+const peakY = cy - peak.h * size;
+ctx.fillStyle = "#464a45";
 ctx.beginPath();
-ctx.moveTo(p.x - size * 0.42, p.y + 4);
-ctx.lineTo(p.x - size * 0.26, p.y - size * 0.42);
-ctx.lineTo(p.x - size * 0.03, p.y - size);
-ctx.lineTo(p.x + size * 0.12, p.y - size * 0.44);
-ctx.lineTo(p.x + size * 0.4, p.y - size * 0.68);
-ctx.lineTo(p.x + size * 0.48, p.y + 4);
+ctx.moveTo(px - peak.w * size * 0.6, baseY);
+ctx.lineTo(px - peak.w * size * 0.27, peakY + size * 0.25);
+ctx.lineTo(px, peakY);
+ctx.lineTo(px + peak.w * size * 0.6, baseY);
 ctx.closePath();
 ctx.fill();
-ctx.fillStyle = "#85877c";
+
+ctx.fillStyle = "#88897e";
 ctx.beginPath();
-ctx.moveTo(p.x - size * 0.42, p.y + 4);
-ctx.lineTo(p.x - size * 0.26, p.y - size * 0.42);
-ctx.lineTo(p.x - size * 0.03, p.y - size);
-ctx.lineTo(p.x + size * 0.1, p.y - size * 0.46);
-ctx.lineTo(p.x - size * 0.05, p.y - size * 0.19);
-ctx.lineTo(p.x - size * 0.2, p.y - size * 0.35);
+ctx.moveTo(px - peak.w * size * 0.6, baseY);
+ctx.lineTo(px - peak.w * size * 0.27, peakY + size * 0.25);
+ctx.lineTo(px, peakY);
+ctx.lineTo(px + size * 0.05, peakY + size * 0.32);
+ctx.lineTo(px - size * 0.11, peakY + size * 0.24);
+ctx.lineTo(px - size * 0.3, baseY);
 ctx.closePath();
 ctx.fill();
-ctx.fillStyle = "#343934";
+
+ctx.fillStyle = "#d4d2c4";
 ctx.beginPath();
-ctx.moveTo(p.x + size * 0.1, p.y - size * 0.46);
-ctx.lineTo(p.x - size * 0.03, p.y - size);
-ctx.lineTo(p.x + size * 0.4, p.y - size * 0.68);
-ctx.lineTo(p.x + size * 0.48, p.y + 4);
+ctx.moveTo(px, peakY);
+ctx.lineTo(px + size * 0.05, peakY + size * 0.32);
+ctx.lineTo(px + size * 0.2, peakY + size * 0.42);
+ctx.lineTo(px + size * 0.12, peakY + size * 0.12);
 ctx.closePath();
 ctx.fill();
-ctx.fillStyle = "#c8c6b7";
+
+ctx.fillStyle = "#353a37";
 ctx.beginPath();
-ctx.moveTo(p.x - size * 0.03, p.y - size);
-ctx.lineTo(p.x + size * 0.1, p.y - size * 0.46);
-ctx.lineTo(p.x - size * 0.01, p.y - size * 0.3);
-ctx.lineTo(p.x - size * 0.17, p.y - size * 0.54);
+ctx.moveTo(px + size * 0.05, peakY + size * 0.32);
+ctx.lineTo(px + peak.w * size * 0.6, baseY);
+ctx.lineTo(px + size * 0.2, peakY + size * 0.42);
 ctx.closePath();
 ctx.fill();
-ctx.fillStyle = "#6c6d63";
-ctx.fillRect(p.x + size * 0.17, p.y - size * 0.42, 3, size * 0.29);
+
+}
 }
 function drawCave(x, y) {
-const p = iso(x, y);
-ctx.fillStyle = "#aaa89a";
-ctx.fillRect(p.x - 8, p.y - 12, 16, 14);
-ctx.fillRect(p.x - 6, p.y - 16, 12, 5);
-ctx.fillStyle = "#121513";
-ctx.fillRect(p.x - 5, p.y - 9, 10, 11);
-ctx.fillRect(p.x - 3, p.y - 13, 6, 5);
+const p = screenPoint(x, y);
+const cx = p.x + 8;
+const cy = p.y + 4;
+ctx.fillStyle = "#716f63";
+ctx.beginPath();
+ctx.ellipse(cx, cy, 10, 7, 0, Math.PI, 0);
+ctx.fill();
+ctx.fillRect(cx - 10, cy, 20, 9);
+ctx.fillStyle = "#111513";
+ctx.beginPath();
+ctx.ellipse(cx, cy + 4, 5, 7, 0, Math.PI, 0);
+ctx.fill();
+ctx.fillRect(cx - 5, cy + 4, 10, 5);
 }
 function drawPlayer(x, y) {
-const p = iso(x, y);
-ctx.fillStyle = "rgba(10, 18, 13, 0.45)";
+const p = screenPoint(x, y);
+const cx = p.x + 6;
+const cy = p.y + 7;
+ctx.fillStyle = "rgba(15, 24, 15, 0.36)";
 ctx.beginPath();
-ctx.ellipse(p.x + 3, p.y + 4, 7, 3, 0, 0, Math.PI * 2);
+ctx.ellipse(cx + 3, cy + 5, 7, 3, 0, 0, Math.PI * 2);
 ctx.fill();
 ctx.fillStyle = "#29343a";
-ctx.fillRect(p.x - 4, p.y - 5, 8, 11);
+ctx.fillRect(cx - 3, cy - 3, 7, 10);
 ctx.fillStyle = "#d4ad83";
-ctx.fillRect(p.x - 3, p.y - 13, 6, 8);
+ctx.fillRect(cx - 2, cy - 10, 5, 7);
 }
 function drawScene() {
 drawOcean();
-drawGround();
-drawRiverHighlights();
+drawSurface();
+drawRiver();
 const objects = [];
 for (let y = 0; y < MAP_H; y++) {
 for (let x = 0; x < MAP_W; x++) {
-if (terrain[y][x] === "forest" && random() < 0.14) {
+if (terrain[y][x] === "forest" && random() < 0.06) {
 objects.push({
 x: x,
 y: y,
-kind: "tree",
-size: 28 + random() * 15
+type: "tree",
+size: 22 + random() * 13
 });
 }
-  if (terrain[y][x] === "mountain" && random() < 0.2) {
+  if (terrain[y][x] === "mountain" && random() < 0.055) {
     objects.push({
       x: x,
       y: y,
-      kind: "mountain",
-      size: 28 + random() * 13
+      type: "mountain",
+      size: 22 + random() * 12
     });
   }
 }
 
 }
-objects.push({ x: 52, y: 23, kind: "cave" });
+objects.push({ x: 53, y: 23, type: "cave" });
 objects.sort(function(a, b) {
 return a.x + a.y - b.x - b.y;
 });
 for (const object of objects) {
-if (object.kind === "tree") drawTree(object.x, object.y, object.size);
-if (object.kind === "mountain") drawMountain(object.x, object.y, object.size);
-if (object.kind === "cave") drawCave(object.x, object.y);
+if (object.type === "tree") drawTree(object.x, object.y, object.size);
+if (object.type === "mountain") drawMountain(object.x, object.y, object.size);
+if (object.type === "cave") drawCave(object.x, object.y);
 }
 drawPlayer(57, 39);
-ctx.strokeStyle = "rgba(220, 225, 205, 0.3)";
+ctx.strokeStyle = "rgba(220, 225, 205, 0.32)";
 ctx.lineWidth = 2;
 ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
 }
